@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Culinary Catch Touchless - Grade 7 Vocabulary</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- MediaPipe Hands & Camera Utils -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --primary: #ff6b35;
+      --secondary: #f7c548;
+      --success: #2ec4b6;
+      --danger: #e71d36;
+      --dark: #1d2d44;
+      --light: #fffdf7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Fredoka', sans-serif;
+      background-color: var(--dark);
+      color: var(--light);
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #121c2d;
+    }
+
+    #input_video {
+      display: none;
+    }
+
+    #game_canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+    }
+
+    /* Top HUD */
+    #hud {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      pointer-events: none;
+    }
+
+    .hud-card {
+      background: rgba(29, 45, 68, 0.9);
+      backdrop-filter: blur(8px);
+      border: 3px solid rgba(255, 255, 255, 0.25);
+      border-radius: 20px;
+      padding: 10px 22px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+    }
+
+    .hud-score {
+      font-size: 1.9rem;
+      font-weight: 700;
+      color: var(--secondary);
+    }
+
+    .hud-mission {
+      background: linear-gradient(135deg, #ff6b35, #ff9f1c);
+      border: 4px solid #fff;
+      padding: 12px 34px;
+      border-radius: 24px;
+      text-align: center;
+      box-shadow: 0 10px 25px rgba(255, 107, 53, 0.5);
+    }
+
+    .hud-mission small {
+      display: block;
+      font-size: 0.9rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+
+    .hud-mission strong {
+      font-size: 1.85rem;
+      font-weight: 700;
+      text-shadow: 2px 2px 0px rgba(0,0,0,0.2);
+    }
+
+    .hud-lives {
+      font-size: 1.8rem;
+      letter-spacing: 4px;
+    }
+
+    /* Camera Status Badge */
+    #cam-status {
+      position: absolute;
+      bottom: 14px;
+      left: 20px;
+      z-index: 10;
+      background: rgba(0, 0, 0, 0.72);
+      padding: 8px 16px;
+      border-radius: 50px;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    .status-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #f7c548;
+      animation: pulse 1.5s infinite;
+    }
+
+    .status-dot.active {
+      background: #2ec4b6;
+      animation: none;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 1; }
+    }
+
+    /* Overlays */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      background: rgba(18, 28, 45, 0.88);
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .title-badge {
+      background: var(--secondary);
+      color: var(--dark);
+      padding: 6px 18px;
+      border-radius: 50px;
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 12px;
+      letter-spacing: 1px;
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 5vw, 4rem);
+      color: #fff;
+      text-shadow: 0 6px 0 var(--primary);
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      font-size: 1.2rem;
+      color: #e2e8f0;
+      max-width: 680px;
+      margin-bottom: 28px;
+      line-height: 1.5;
+    }
+
+    .category-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(240px, 320px));
+      gap: 18px;
+      margin-bottom: 28px;
+    }
+
+    @media (max-width: 650px) {
+      .category-grid { grid-template-columns: 1fr; }
+    }
+
+    .cat-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: 3px solid rgba(255, 255, 255, 0.25);
+      border-radius: 22px;
+      padding: 16px 20px;
+      color: white;
+      font-family: 'Fredoka', sans-serif;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cat-btn:hover, .cat-btn.selected {
+      background: linear-gradient(135deg, #ff6b35, #ff9f1c);
+      border-color: #fff;
+      transform: translateY(-4px) scale(1.03);
+      box-shadow: 0 12px 25px rgba(255, 107, 53, 0.4);
+    }
+
+    .cat-icon { font-size: 2.4rem; }
+    .cat-title { font-size: 1.25rem; font-weight: 700; }
+    .cat-desc { font-size: 0.9rem; opacity: 0.9; }
+
+    .btn-primary {
+      background: var(--success);
+      color: #0b2522;
+      border: none;
+      border-bottom: 6px solid #1d8a7f;
+      padding: 16px 48px;
+      font-size: 1.6rem;
+      font-weight: 700;
+      font-family: 'Fredoka', sans-serif;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      box-shadow: 0 10px 25px rgba(46, 196, 182, 0.4);
+    }
+
+    .btn-primary:hover { transform: translateY(-2px); filter: brightness(1.05); }
+    .btn-primary:active { transform: translateY(3px); border-bottom-width: 2px; }
+
+    .final-score-box {
+      background: rgba(255,255,255,0.1);
+      border: 3px solid var(--secondary);
+      border-radius: 28px;
+      padding: 24px 48px;
+      margin: 20px 0 30px;
+    }
+
+    .final-score-box span { display: block; font-size: 1.1rem; color: #cbd5e1; }
+    .final-score-box strong { font-size: 4rem; color: var(--secondary); }
+
+    #top-controls {
+      position: absolute;
+      bottom: 14px;
+      right: 20px;
+      z-index: 15;
+    }
+
+    .mini-btn {
+      background: rgba(29, 45, 68, 0.88);
+      color: white;
+      border: 2px solid rgba(255,255,255,0.25);
+      padding: 8px 16px;
+      border-radius: 14px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover { background: var(--primary); }
+  </style>
+</head>
+<body>
+
+<div id="game-container">
+  <video id="input_video" autoplay playsinline></video>
+  <canvas id="game_canvas"></canvas>
+
+  <!-- Top HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-card">
+      <span style="font-size:1.7rem;">⭐</span>
+      <div>
+        <div style="font-size:0.75rem; opacity:0.8; text-transform:uppercase;">Score</div>
+        <div class="hud-score" id="score-display">0</div>
+      </div>
+    </div>
+
+    <div class="hud-mission">
+      <small>TOUCH IN MID-AIR ONLY:</small>
+      <strong id="mission-title">SWEET FOODS & DRINKS</strong>
+    </div>
+
+    <div class="hud-card">
+      <div class="hud-lives" id="lives-display">❤️❤️❤️</div>
+    </div>
+  </div>
+
+  <div id="cam-status">
+    <div class="status-dot" id="status-dot"></div>
+    <span id="status-text">Initializing Camera & Air-Touch Sensor...</span>
+  </div>
+
+  <div id="top-controls" class="hidden">
+    <button class="mini-btn" onclick="returnToMenu()">🏠 Change Topic</button>
+  </div>
+
+  <!-- START SCREEN -->
+  <div id="start-screen" class="overlay-screen">
+    <div class="title-badge">TOUCHLESS CAMERA GAME • GRADE 7 (CHAPTER 2)</div>
+    <h1>🖐️ CULINARY AIR-CATCH!</h1>
+    <p class="subtitle">
+      No need to touch the screen! Stand in front of the camera and move your hands in the air to pop the falling English vocabulary cards directly!
+    </p>
+
+    <div class="category-grid">
+      <button class="cat-btn selected" onclick="selectCategory('sweet', this)">
+        <span class="cat-icon">🍩</span>
+        <span class="cat-title">Sweet Foods & Drinks</span>
+        <span class="cat-desc">Ice cream, donut, sweet tea, cake...</span>
+      </button>
+
+      <button class="cat-btn" onclick="selectCategory('savory', this)">
+        <span class="cat-icon">🍜</span>
+        <span class="cat-title">Savory & Spicy Foods</span>
+        <span class="cat-desc">Fried rice, meatballs, chili sauce...</span>
+      </button>
+
+      <button class="cat-btn" onclick="selectCategory('utensils', this)">
+        <span class="cat-icon">🍳</span>
+        <span class="cat-title">Cooking Utensils</span>
+        <span class="cat-desc">Frying pan, stove, knife, spatula...</span>
+      </button>
+
+      <button class="cat-btn" onclick="selectCategory('tastes', this)">
+        <span class="cat-icon">🍋</span>
+        <span class="cat-title">Tastes & Textures</span>
+        <span class="cat-desc">Sweet, salty, spicy, sour, crunchy...</span>
+      </button>
+    </div>
+
+    <button class="btn-primary" onclick="startGame()">▶ START AIR-CATCH</button>
+  </div>
+
+  <!-- GAME OVER SCREEN -->
+  <div id="gameover-screen" class="overlay-screen hidden">
+    <div class="title-badge">AWESOME REFLEXES!</div>
+    <h1>GAME OVER</h1>
+    <div class="final-score-box">
+      <span>FINAL VOCABULARY SCORE</span>
+      <strong id="final-score">0</strong>
+    </div>
+    <div style="display:flex; gap:16px; flex-wrap:wrap; justify-content:center;">
+      <button class="btn-primary" onclick="startGame()">🔄 PLAY AGAIN</button>
+      <button class="btn-primary" style="background:var(--secondary); border-bottom-color:#c6961c;" onclick="returnToMenu()">📚 CHANGE TOPIC</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ==========================================
+  // 1. VOCABULARY BANK (CULINARY AND ME - GRADE 7)
+  // ==========================================
+  const VOCAB_DATA = {
+    sweet: {
+      title: "SWEET FOODS & DRINKS",
+      targets: [
+        { word: "ICE CREAM", emoji: "🍨" },
+        { word: "DONUT", emoji: "🍩" },
+        { word: "SWEET TEA", emoji: "🧋" },
+        { word: "BANANA FRITTER", emoji: "🍌" },
+        { word: "CHOCOLATE", emoji: "🍫" },
+        { word: "CUPCAKE", emoji: "🧁" },
+        { word: "PANCAKE", emoji: "🥞" },
+        { word: "WATERMELON", emoji: "🍉" }
+      ],
+      distractors: [
+        { word: "CHILI SAUCE", emoji: "🌶️" },
+        { word: "FRIED RICE", emoji: "🍛" },
+        { word: "SALT", emoji: "🧂" },
+        { word: "FRYING PAN", emoji: "🍳" },
+        { word: "GARLIC", emoji: "🧄" },
+        { word: "MEATBALLS", emoji: "🍲" }
+      ]
+    },
+    savory: {
+      title: "SAVORY & SPICY FOODS",
+      targets: [
+        { word: "FRIED RICE", emoji: "🍛" },
+        { word: "MEATBALLS", emoji: "🍲" },
+        { word: "FRIED CHICKEN", emoji: "🍗" },
+        { word: "NOODLES", emoji: "🍜" },
+        { word: "CHILI SAUCE", emoji: "🌶️" },
+        { word: "SATAY", emoji: "🍢" },
+        { word: "OMELETTE", emoji: "🍳" },
+        { word: "CRACKERS", emoji: "🍘" }
+      ],
+      distractors: [
+        { word: "ICE CREAM", emoji: "🍨" },
+        { word: "CANDY", emoji: "🍬" },
+        { word: "SPATULA", emoji: "🥄" },
+        { word: "CAKE", emoji: "🍰" },
+        { word: "HONEY", emoji: "🍯" },
+        { word: "STOVE", emoji: "🔥" }
+      ]
+    },
+    utensils: {
+      title: "COOKING UTENSILS",
+      targets: [
+        { word: "FRYING PAN", emoji: "🍳" },
+        { word: "KNIFE", emoji: "🔪" },
+        { word: "SPOON", emoji: "🥄" },
+        { word: "FORK", emoji: "🍴" },
+        { word: "BOWL", emoji: "🥣" },
+        { word: "PLATE", emoji: "🍽️" },
+        { word: "CHOPSTICKS", emoji: "🥢" },
+        { word: "COOKING POT", emoji: "🥘" }
+      ],
+      distractors: [
+        { word: "FRIED RICE", emoji: "🍛" },
+        { word: "SWEET TEA", emoji: "🧋" },
+        { word: "SPICY", emoji: "🌶️" },
+        { word: "DONUT", emoji: "🍩" },
+        { word: "SOUR", emoji: "🍋" },
+        { word: "NOODLES", emoji: "🍜" }
+      ]
+    },
+    tastes: {
+      title: "TASTES & TEXTURES",
+      targets: [
+        { word: "SWEET", emoji: "🍭" },
+        { word: "SALTY", emoji: "🧂" },
+        { word: "SPICY", emoji: "🌶️" },
+        { word: "SOUR", emoji: "🍋" },
+        { word: "CRUNCHY", emoji: "🥨" },
+        { word: "BITTER", emoji: "☕" },
+        { word: "SOFT", emoji: "🍞" },
+        { word: "SAVORY", emoji: "🍗" }
+      ],
+      distractors: [
+        { word: "KITCHEN", emoji: "🏠" },
+        { word: "KNIFE", emoji: "🔪" },
+        { word: "BOWL", emoji: "🥣" },
+        { word: "STOVE", emoji: "🔥" },
+        { word: "PLATE", emoji: "🍽️" },
+        { word: "SPOON", emoji: "🥄" }
+      ]
+    }
+  };
+
+  // ==========================================
+  // 2. SOUND EFFECTS (WEB AUDIO API)
+  // ==========================================
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  function playSound(type) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    const now = audioCtx.currentTime;
+    if (type === 'correct') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, now); // D5
+      osc.frequency.exponentialRampToValueAtTime(1174.66, now + 0.14); // D6
+      gain.gain.setValueAtTime(0.3, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+      osc.start(now);
+      osc.stop(now + 0.22);
+    } else if (type === 'wrong') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(170, now);
+      osc.frequency.linearRampToValueAtTime(85, now + 0.28);
+      gain.gain.setValueAtTime(0.3, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    }
+  }
+
+  // ==========================================
+  // 3. CANVAS & STATE SETUP
+  // ==========================================
+  const canvas = document.getElementById('game_canvas');
+  const ctx = canvas.getContext('2d');
+  const videoElement = document.getElementById('input_video');
+
+  let selectedCategory = 'sweet';
+  let isPlaying = false;
+  let score = 0;
+  let lives = 3;
+  let fallingItems = [];
+  let floatingTexts = [];
+  let particles = [];
+  let handPointers = []; // Tracks up to 2 hands in 2D space (x, y)
+  let lastSpawnTime = 0;
+  let spawnInterval = 1800;
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // ==========================================
+  // 4. MEDIAPIPE HANDS (2-HAND AIR POINTERS)
+  // ==========================================
+  const statusDot = document.getElementById('status-dot');
+  const statusText = document.getElementById('status-text');
+
+  function onResults(results) {
+    handPointers = [];
+    if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+      statusDot.classList.add('active');
+      statusText.textContent = `Air-Touch Active (${results.multiHandLandmarks.length} Hand${results.multiHandLandmarks.length > 1 ? 's' : ''} Detected)`;
+
+      for (const landmarks of results.multiHandLandmarks) {
+        // Landmark 9 = Middle Finger Base (Center of Palm)
+        const palm = landmarks[9];
+        const mirroredX = (1 - palm.x) * canvas.width;
+        const screenY = palm.y * canvas.height;
+        handPointers.push({ x: mirroredX, y: screenY, radius: 42 });
+      }
+    } else {
+      statusDot.classList.add('active');
+      statusText.textContent = "Camera Ready • Raise your hand in the air to point & catch!";
+    }
+  }
+
+  const hands = new Hands({
+    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+  });
+
+  hands.setOptions({
+    maxNumHands: 2, // Supports 2 hands or 2 students standing side-by-side!
+    modelComplexity: 0,
+    minDetectionConfidence: 0.55,
+    minTrackingConfidence: 0.5
+  });
+  hands.onResults(onResults);
+
+  async function initCamera() {
+    try {
+      const camera = new Camera(videoElement, {
+        onFrame: async () => {
+          await hands.send({ image: videoElement });
+        },
+        width: 640,
+        height: 480
+      });
+      await camera.start();
+    } catch (err) {
+      console.warn("Camera unavailable:", err);
+      statusDot.style.background = "#ff6b35";
+      statusText.textContent = "Camera blocked/unavailable (Use HTTPS or allow permission)";
+    }
+  }
+  initCamera();
+
+  // ==========================================
+  // 5. GAMEPLAY & POP EFFECTS
+  // ==========================================
+  function selectCategory(catKey, btnElement) {
+    selectedCategory = catKey;
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('selected'));
+    btnElement.classList.add('selected');
+  }
+
+  function startGame() {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    score = 0;
+    lives = 3;
+    fallingItems = [];
+    floatingTexts = [];
+    particles = [];
+    spawnInterval = 1750;
+    isPlaying = true;
+
+    document.getElementById('score-display').textContent = score;
+    document.getElementById('lives-display').textContent = '❤️❤️❤️';
+    document.getElementById('mission-title').textContent = VOCAB_DATA[selectedCategory].title;
+
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('gameover-screen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('top-controls').classList.remove('hidden');
+
+    lastSpawnTime = performance.now();
+  }
+
+  function returnToMenu() {
+    isPlaying = false;
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('top-controls').classList.add('hidden');
+    document.getElementById('gameover-screen').classList.add('hidden');
+    document.getElementById('start-screen').classList.remove('hidden');
+  }
+
+  function endGame() {
+    isPlaying = false;
+    document.getElementById('final-score').textContent = score;
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('top-controls').classList.add('hidden');
+    document.getElementById('gameover-screen').classList.remove('hidden');
+  }
+
+  function spawnItem() {
+    const data = VOCAB_DATA[selectedCategory];
+    const isTarget = Math.random() < 0.65;
+    const pool = isTarget ? data.targets : data.distractors;
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+
+    const margin = 130;
+    const xPos = margin + Math.random() * (canvas.width - margin * 2);
+    const baseSpeed = canvas.height * 0.0028;
+    const speedBonus = Math.min(3.2, score * 0.012);
+
+    const cardWidth = Math.max(165, chosen.word.length * 16 + 44);
+    const cardHeight = 100;
+
+    fallingItems.push({
+      x: xPos,
+      y: -70,
+      width: cardWidth,
+      height: cardHeight,
+      word: chosen.word,
+      emoji: chosen.emoji,
+      isTarget: isTarget,
+      speed: baseSpeed + speedBonus + (Math.random() * 1.0)
+    });
+  }
+
+  function createBurst(x, y, color) {
+    for (let i = 0; i < 16; i++) {
+      const angle = (Math.PI * 2 * i) / 16;
+      const speed = 3 + Math.random() * 5;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: 6 + Math.random() * 5,
+        color,
+        alpha: 1.0
+      });
+    }
+  }
+
+  function addFloatingText(x, y, text, color) {
+    floatingTexts.push({ x, y, text, color, alpha: 1.0, vy: -2.2 });
+  }
+
+  // ==========================================
+  // 6. RENDERING & COLLISION LOOP
+  // ==========================================
+  function drawBackground() {
+    ctx.save();
+    if (videoElement.readyState >= 2) {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else {
+      ctx.restore();
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+
+  function drawHandPointers() {
+    for (const hand of handPointers) {
+      ctx.save();
+      // Glowing Aura Ring
+      ctx.shadowColor = '#2ec4b6';
+      ctx.shadowBlur = 24;
+
+      ctx.fillStyle = 'rgba(46, 196, 182, 0.32)';
+      ctx.beginPath();
+      ctx.arc(hand.x, hand.y, hand.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      // Hand Emoji Icon in Center
+      ctx.shadowBlur = 0;
+      ctx.font = '38px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🖐️', hand.x, hand.y + 2);
+      ctx.restore();
+    }
+  }
+
+  function drawFallingItem(item) {
+    ctx.save();
+    const rx = item.x - item.width / 2;
+    const ry = item.y - item.height / 2;
+
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 6;
+
+    ctx.fillStyle = '#fffdf7';
+    ctx.beginPath();
+    ctx.roundRect(rx, ry, item.width, item.height, 24);
+    ctx.fill();
+
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#f7c548';
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+
+    ctx.font = '42px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(item.emoji, item.x, item.y - 16);
+
+    ctx.fillStyle = '#1d2d44';
+    ctx.font = '700 20px Fredoka, sans-serif';
+    ctx.fillText(item.word, item.x, item.y + 25);
+    ctx.restore();
+  }
+
+  function checkHandCollision(hand, item) {
+    // Circle-to-Rectangle collision check
+    const halfW = item.width / 2;
+    const halfH = item.height / 2;
+    const distX = Math.abs(hand.x - item.x);
+    const distY = Math.abs(hand.y - item.y);
+
+    if (distX > (halfW + hand.radius * 0.75)) return false;
+    if (distY > (halfH + hand.radius * 0.75)) return false;
+    return true;
+  }
+
+  function gameLoop(timestamp) {
+    drawBackground();
+
+    if (isPlaying) {
+      if (timestamp - lastSpawnTime > spawnInterval) {
+        spawnItem();
+        lastSpawnTime = timestamp;
+        spawnInterval = Math.max(950, 1750 - score * 4);
+      }
+
+      // Update & Check Falling Items
+      for (let i = fallingItems.length - 1; i >= 0; i--) {
+        const item = fallingItems[i];
+        item.y += item.speed;
+        drawFallingItem(item);
+
+        let caught = false;
+        for (const hand of handPointers) {
+          if (checkHandCollision(hand, item)) {
+            caught = true;
+            break;
+          }
+        }
+
+        if (caught) {
+          if (item.isTarget) {
+            score += 10;
+            playSound('correct');
+            createBurst(item.x, item.y, '#2ec4b6');
+            document.getElementById('score-display').textContent = score;
+            addFloatingText(item.x, item.y - 20, `+10 ${item.word}!`, '#2ec4b6');
+          } else {
+            lives -= 1;
+            playSound('wrong');
+            createBurst(item.x, item.y, '#ff4d6d');
+            document.getElementById('lives-display').textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(3 - Math.max(0, lives));
+            addFloatingText(item.x, item.y - 20, `WRONG! (${item.word})`, '#ff4d6d');
+
+            if (lives <= 0) {
+              fallingItems.splice(i, 1);
+              endGame();
+              break;
+            }
+          }
+          fallingItems.splice(i, 1);
+          continue;
+        }
+
+        if (item.y > canvas.height + 80) {
+          fallingItems.splice(i, 1);
+        }
+      }
+
+      // Update & Draw Pop Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= 0.035;
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Floating Feedback Texts
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy;
+        ft.alpha -= 0.022;
+        if (ft.alpha <= 0) {
+          floatingTexts.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = ft.alpha;
+        ctx.font = '700 28px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#121c2d';
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+    }
+
+    // Always draw Air-Touch Hand Pointers so players can see their hands even before clicking Start
+    drawHandPointers();
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
